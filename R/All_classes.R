@@ -315,7 +315,9 @@ setClass("unmarkedFitOccu",
 )
 
 # Community occupancy model
-setClass("unmarkedFitOccuComm", contains="unmarkedFitOccu")
+setClass("unmarkedFitOccuComm",
+         representation(altformula="logical"),
+         contains="unmarkedFitOccu")
 
 # Count-based occupancy model
 setClass("unmarkedFitOccuCOP",

@@ -180,7 +180,8 @@ process_multispecies_umf <- function(umf, interact_covs){
   unmarkedFrameOccu(y = y, siteCovs=sc, obsCovs=oc)
 }
 
-multispeciesFormula <- function(form, species_covs){
+
+multispeciesFormula <- function(form, species_covs, altformula){
   sf <- split_formula(form)
 
   covs_add_species <- character(0)
@@ -212,35 +213,38 @@ multispeciesFormula <- function(form, species_covs){
   nterm <- length(trms[!trms_S])
   bars <- ifelse(nterm == 1, "|", "||")
   
+  rand <- paste0("+ (", safeDeparse(rand_form[[2]]), " ", bars, " species)")
+
   barexp <- reformulas::findbars(sf[[1]])
 
-
-  ## Don't modify formula if it is in the lme4 style
-  if(is.null(barexp)) { # Not lme4 style
-    rand <- paste0("+ (", safeDeparse(rand_form[[2]]), " ", bars, " species)")
+  if(altformula) {
+    ## Don't modify formula if it is in the lme4 style
+    if(is.null(barexp)) { # Not lme4 style
+        sf[[1]] <- paste(safeDeparse(det_nobar), rand)
+    } else {              # lme4 style
+        ## TODO: add checks to user-supplied lme4-style formula
+        sf[[1]] <- safeDeparse(sf[[1]])
+    }
+  } else {
+    if(!is.null(barexp)) {
+      lhs <- lapply(barexp, function(x) x[[2]])
+      check_lhs <- sapply(lhs, function(x) x == 1)
+      if(any(!check_lhs)) stop("Only random intercepts allowed", call.=FALSE)
+      new_rhs <- lapply(barexp, function(x){
+        rhs <- safeDeparse(x[[3]])
+        covs_add_species <<- c(covs_add_species, rhs)
+        new_rhs <- paste0(rhs, "_species")
+        x[[3]] <- str2lang(new_rhs)
+        x
+      })
+      rand2 <- lapply(new_rhs, function(x){
+        paste0("(", safeDeparse(x), ")")
+      })
+      rand <- paste(rand, "+", paste(rand2, collapse="+"))
+    }
     sf[[1]] <- paste(safeDeparse(det_nobar), rand)
-  } else {              # lme4 style
-    ## TODO: add checks to user-supplied lme4-style formula
-    sf[[1]] <- safeDeparse(sf[[1]])
   }
 
-  ## if(!is.null(barexp)){
-  ##   lhs <- lapply(barexp, function(x) x[[2]])
-  ##   check_lhs <- sapply(lhs, function(x) x == 1)
-  ##   if(any(!check_lhs)) stop("Only random intercepts allowed", call.=FALSE)
-  ##   new_rhs <- lapply(barexp, function(x){
-  ##     rhs <- safeDeparse(x[[3]])
-  ##     covs_add_species <<- c(covs_add_species, rhs)
-  ##     new_rhs <- paste0(rhs, "_species")
-  ##     x[[3]] <- str2lang(new_rhs)
-  ##     x
-  ##   })
-  ##   rand2 <- lapply(new_rhs, function(x){
-  ##     paste0("(", safeDeparse(x), ")")
-  ##   })
-  ##   rand <- paste(rand, "+", paste(rand2, collapse="+"))
-  ## }
-  ## sf[[1]] <- paste(safeDeparse(det_nobar), rand)
 
 
   # State formula
@@ -270,34 +274,38 @@ multispeciesFormula <- function(form, species_covs){
 
   barexp <- reformulas::findbars(sf[[2]])
 
-  ## Don't modify formula if it is in the lme4 style
-  if(is.null(barexp)) { # Not lme4 style
-    rand <- paste0("+ (", safeDeparse(rand_form[[2]]), " ", bars, " species)")
+  if(altformula) {
+    ## Don't modify formula if it is in the lme4 style
+    if(is.null(barexp)) { # Not lme4 style
+      rand <- paste0("+ (", safeDeparse(rand_form[[2]]), " ", bars, " species)")
+      sf[[2]] <- paste(safeDeparse(state_nobar), rand)
+    } else {              # lme4 style
+      ## TODO: add checks to user-supplied lme4-style formula
+      sf[[2]] <- safeDeparse(sf[[2]])
+    }
+  } else {
+
+    if(!is.null(barexp)){
+      lhs <- lapply(barexp, function(x) x[[2]])
+      check_lhs <- sapply(lhs, function(x) x == 1)
+      if(any(!check_lhs)) stop("Only random intercepts allowed", call.=FALSE)
+      new_rhs <- lapply(barexp, function(x){
+        rhs <- safeDeparse(x[[3]])
+        covs_add_species <<- c(covs_add_species, rhs)
+        new_rhs <- paste0(rhs, "_species")
+        x[[3]] <- str2lang(new_rhs)
+        x
+      })
+      rand2 <- lapply(new_rhs, function(x){
+        paste0("(", safeDeparse(x), ")")
+      })
+      rand <- paste(rand, "+", paste(rand2, collapse="+"))
+    }
+
     sf[[2]] <- paste(safeDeparse(state_nobar), rand)
-  } else {              # lme4 style
-    ## TODO: add checks to user-supplied lme4-style formula
-    sf[[2]] <- safeDeparse(sf[[2]])
+
   }
-
-  ## if(!is.null(barexp)){
-  ##   lhs <- lapply(barexp, function(x) x[[2]])
-  ##   check_lhs <- sapply(lhs, function(x) x == 1)
-  ##   if(any(!check_lhs)) stop("Only random intercepts allowed", call.=FALSE)
-  ##   new_rhs <- lapply(barexp, function(x){
-  ##     rhs <- safeDeparse(x[[3]])
-  ##     covs_add_species <<- c(covs_add_species, rhs)
-  ##     new_rhs <- paste0(rhs, "_species")
-  ##     x[[3]] <- str2lang(new_rhs)
-  ##     x
-  ##   })
-  ##   rand2 <- lapply(new_rhs, function(x){
-  ##     paste0("(", safeDeparse(x), ")")
-  ##   })
-  ##   rand <- paste(rand, "+", paste(rand2, collapse="+"))
-  ## }
-
-  ## sf[[2]] <- paste(safeDeparse(state_nobar), rand)
-  
+      
   list(formula = stats::as.formula(str2lang(paste0(sf[[1]], sf[[2]]))),
        covs = unique(covs_add_species))
 }
@@ -307,8 +315,10 @@ safeDeparse <- function(inp) {
   paste(sapply(out, trimws), collapse=" ")
 }
 
-occuComm <- function(formula, data, starts, method="BFGS", se=TRUE, ...){
-  newform <- multispeciesFormula(formula, data@speciesCovs)
+occuComm <- function(formula, data, starts, method="BFGS", se=TRUE,
+                     altformula=FALSE, ...){
+  newform <- multispeciesFormula(formula, data@speciesCovs,
+                                 altformula=altformula)
   newumf <- process_multispecies_umf(data, newform$covs)
   if(missing(starts)) starts <- NULL
   out <- occu(newform$formula, data=newumf, starts = starts, method = method, se = se, ...)
@@ -316,6 +326,7 @@ occuComm <- function(formula, data, starts, method="BFGS", se=TRUE, ...){
   out@formula <- formula
   out@data <- data
   out <- as(out, "unmarkedFitOccuComm")
+  out@altformula <- altformula
   out
 }
 
@@ -323,7 +334,8 @@ setMethod("ranef_internal", "unmarkedFitOccuComm", function(object){
   S <- length(object@data@ylist)
   M <- numSites(object@data)
   new_object <- object
-  newform <- multispeciesFormula(object@formula, object@data@speciesCovs)
+  newform <- multispeciesFormula(object@formula, object@data@speciesCovs,
+                                 object@altformula)
   new_object@formula <- newform$formula
   new_object@data <- process_multispecies_umf(object@data, newform$covs)
   new_object <- as(new_object, "unmarkedFitOccu")
@@ -342,7 +354,8 @@ setMethod("richness", "unmarkedFitOccuComm",
   S <- length(object@data@ylist)
   M <- numSites(object@data)
   new_object <- object
-  newform <- multispeciesFormula(object@formula, object@data@speciesCovs)
+  newform <- multispeciesFormula(object@formula, object@data@speciesCovs,
+                                 object@altformula)
   new_object@formula <- newform$formula
   new_object@data <- process_multispecies_umf(object@data, newform$covs)
   new_object <- as(new_object, "unmarkedFitOccu")
@@ -381,7 +394,8 @@ setMethod("simulate_internal", "unmarkedFitOccuComm", function(object, nsim){
   S <- length(object@data@ylist)
   M <- numSites(object@data)
   new_object <- object
-  newform <- multispeciesFormula(object@formula, object@data@speciesCovs)
+  newform <- multispeciesFormula(object@formula, object@data@speciesCovs,
+                                 object@altformula)
   new_object@formula <- newform$formula
   new_object@data <- process_multispecies_umf(object@data, newform$covs)
   new_object <- as(new_object, "unmarkedFitOccu")
