@@ -1,6 +1,6 @@
 Package: unmarked
-Version: 1.5.2.9001
-Date: 2026-11-13
+Version: 1.5.2.9002
+Date: 2026-12-09
 Type: Package
 Title: Models for Data from Unmarked Animals
 Authors@R: c(

@@ -4,7 +4,7 @@
 \title{Fit a community occupancy model with species-level random effects}
 
 \usage{
-  occuComm(formula, data, starts, method="BFGS", se=TRUE, ...)
+  occuComm(formula, data, starts, method="BFGS", se=TRUE, altformula=FALSE, ...)
 }
 
 \arguments{
@@ -16,6 +16,11 @@
   \item{starts}{Vector of parameter starting values.}
   \item{method}{Optimization method used by \code{\link{optim}}.}
   \item{se}{Logical specifying whether or not to compute standard errors.}
+  \item{altformula}{If FALSE (default), species-level random effects
+    will be added to the model for all fixed effects specified in \code{formula}
+    (except for species-level covariates). If \code{altform=TRUE}, users
+    can have more control over species-level random effects via the
+    lme4-style syntax in \code{formula}.}
   \item{\dots}{Additional arguments to optim, such as lower and upper bounds}
 }
 
@@ -68,9 +73,9 @@ Kery, Marc, and J. Andrew Royle. 2016. \emph{Applied Hierarchical Modeling in
 \examples{
 
 # Simulate multispecies data
-M <- 300
-J <- 5
-S <- 30
+M <- 300 # sites
+J <- 5   # occasions
+S <- 30  # species
 
 set.seed(123)
 x <- rnorm(M)
@@ -104,7 +109,7 @@ for (s in 1:S){
 names(ylist) <- paste0("sp", sprintf("\%02d", 1:S))
 
 # Create unmarkedFrame
-sc <- data.frame(x=x, a=factor(sample(letters[1:5], M, replace=TRUE)))
+sc <- data.frame(x=x, region=factor(sample(LETTERS[1:5], M, replace=TRUE)))
 umf <- unmarkedFrameOccuComm(ylist, siteCovs=sc)
 
 \donttest{
@@ -127,6 +132,27 @@ r <- richness(fit)
 # Compare true and estimated richness
 plot(r, apply(z, 1, sum), xlab="estimate", ylab="truth", main="Richness")
 abline(a=0, b=1)
+
+# Suppose we want random species-level intercepts, but a common fixed
+# effect of x for all species. This can't be fit with altformula=FALSE
+(fit2 <- occuComm(~1~x+(1|species), umf, altformula=TRUE))
+
+# 'fit' above is equivalent to:
+(fit3 <- occuComm(~1~x+(x||species), umf, altformula=TRUE)) # same model when alformula=FALSE
+
+
+# Suppose we want random species and region effects on the intercept,
+# and a common fixed effect of x for all species
+(fit4 <- occuComm(~1~x+(1|species)+(1|region), umf, altformula=TRUE))
+
+# Add random regional effects to the intercept using the
+#  default method (with altformula=FALSE)
+(fit5 <- occuComm(~1~x+(1|region), umf, altformula=FALSE))
+
+# Do the same thing with altformula=TRUE.
+# There seems to be numerical fuzz making the estimates slightly different
+(fit6 <- occuComm(~1~x+(x||species) + (1|region), umf, altformula=TRUE))
+
 }
 
 }
