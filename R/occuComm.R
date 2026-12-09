@@ -181,7 +181,7 @@ process_multispecies_umf <- function(umf, interact_covs){
 }
 
 
-multispeciesFormula <- function(form, species_covs, altformula){
+multispeciesFormula <- function(form, species_covs, altformula = FALSE){
   sf <- split_formula(form)
 
   covs_add_species <- character(0)

@@ -4,7 +4,7 @@
 \title{Fit a community occupancy model with species-level random effects}
 
 \usage{
-  occuComm(formula, data, starts, method="BFGS", se=TRUE, altform=FALSE, ...)
+  occuComm(formula, data, starts, method="BFGS", se=TRUE, altformula=FALSE, ...)
 }
 
 \arguments{

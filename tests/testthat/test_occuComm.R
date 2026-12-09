@@ -89,22 +89,22 @@ test_that("unmarkedFrameOccuComm can be constructed",{
 
 test_that("multispeciesFormula works", {
   
-  f1 <- multispeciesFormula(~1~1, NULL)
+  f1 <- multispeciesFormula(~1~1, NULL, altformula=FALSE)
   expect_equal(f1$formula,
                ~1 + (1 | species) ~ 1 + (1 | species))
 
   # Covariates
-  f2 <- multispeciesFormula(~a~b, NULL)
+  f2 <- multispeciesFormula(~a~b, NULL, altformula=FALSE)
   expect_equal(f2$formula,
                ~a + (1 + a || species) ~ b + (1 + b || species))
 
   # Additional random effect
-  f3 <- multispeciesFormula(~a~b + (1|x), NULL)
+  f3 <- multispeciesFormula(~a~b + (1|x), NULL, altformula = FALSE)
   expect_equal(f3$formula,
                ~a + (1 + a || species) ~ b + (1 + b || species) + (1 | x_species))
 
   # Length S species covariate
-  f4 <- multispeciesFormula(~a~b, list(b=rnorm(3)))
+  f4 <- multispeciesFormula(~a~b, list(b=rnorm(3)), altformula = FALSE)
   expect_equal(f4$formula,
                ~a + (1 + a || species) ~ b + (1 | species))
 })

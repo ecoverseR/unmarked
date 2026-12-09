@@ -328,7 +328,7 @@ setMethod("predict_internal", "unmarkedFitOccuComm",
   M <- numSites(object@data)
   J <- obsNum(object@data)
   new_object <- object
-  newform <- multispeciesFormula(object@formula, object@data@speciesCovs)
+  newform <- multispeciesFormula(object@formula, object@data@speciesCovs, object@altformula)
   new_object@formula <- newform$formula
   new_object@data <- process_multispecies_umf(object@data, newform$covs)
   new_object <- as(new_object, "unmarkedFitOccu")
