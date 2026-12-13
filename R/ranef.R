@@ -726,7 +726,9 @@ setMethod("ranef_internal", "unmarkedFitOccuTTD", function(object, ...){
     phi_ind <- 1
     for(n in 1:N) {
       for(t in 2:T) {
-        phi_mat <- matrix(phi[phi_ind,], nrow=2, byrow=TRUE)
+        # Don't use byrow=TRUE here to be consistent with colext
+        phi_mat <- matrix(phi[phi_ind,], nrow=2)
+        # otherwise you need to transpose phi_mat here
         state[,t,n] <- phi_mat %*% state[,t-1,n]
         phi_ind <- phi_ind + 1
       }

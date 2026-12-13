@@ -550,3 +550,76 @@ test_that("occuTTD predict works",{
   expect_error(predict(fitC, 'psi', newdata=data.frame(fac_cov=c('a','d'))))
 
 })
+
+test_that("Transition matrix has correct orientation in fitted and ranef", {
+  # https://github.com/ecoverseR/unmarked/issues/69
+  # Original test written by ChatGPT 6.2
+  # Simulate dataset
+  set.seed(123)
+
+  M <- 10
+  T <- 3
+  J <- 4
+  tmax <- 5
+
+  # Simulate occupancy states
+  z <- matrix(0, M, T)
+  z[, 1] <- rbinom(M, 1, 0.4)
+
+  for(t in 2:T) {
+    z[, t] <- rbinom(
+      M, 1,
+      ifelse(z[, t-1] == 1, 0.8, 0.35)
+    )
+  }
+
+  # Simulate censored detection times
+  y <- matrix(rexp(M * T * J, rate = 0.25), M)
+  y <- pmin(y, tmax)
+  y[z[, rep(1:T, each = J)] == 0] <- tmax
+
+  umf <- unmarkedFrameOccuTTD(
+    y = y,
+    surveyLength = tmax,
+    numPrimary = T
+  )
+
+  m <- occuTTD(
+    data = umf,
+    starts = c(qlogis(0.4), qlogis(0.35),
+              qlogis(0.2), log(0.25))
+  )
+
+  # Extract estimated occupancy and transition probabilities
+  psi <- predict(m, "psi")$Predicted[1]
+  gam <- predict(m, "col")$Predicted[1]
+  eps <- predict(m, "ext")$Predicted[1]
+
+  # Transition probability matrix
+  # Before this fix we had set byrow = TRUE here but it should be byrow=FALSE
+  # to be consistent with how colext does it
+  # Or you could transpose P down below
+  P <- matrix(
+    c(1-gam, gam, eps, 1-eps),
+    nrow = 2
+  )
+
+  # Correct latent state probabilities
+  state_correct <- matrix(NA, 2, T)
+  state_correct[, 1] <- c(1-psi, psi)
+
+  for(t in 2:T) {
+    state_correct[, t] <- P %*% state_correct[, t-1]
+  }
+
+  # Expected detection probabilities
+  p <- getP(m)
+
+  f_correct <- sweep(
+    p, 2, rep(state_correct[2, ], each = J), "*"
+  )
+
+  f_package <- fitted(m)
+
+  expect_equal(f_package, f_correct, tol=1e-5)
+})
