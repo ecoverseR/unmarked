@@ -278,7 +278,20 @@ test_that("occuTTD can fit a single-season multi-obs model",{
   expect_equivalent(dim(r@post), c(N,2,1))
   b <- bup(r)
   expect_equivalent(length(b), N)
-  expect_equal(b[1:4], c(1,1,0.028935,0.12426), tol=1e-4)
+  expect_equal(b[1:4], c(1,1,0.02056384,0.08670483), tol=1e-4)
+
+  # Check that we're not always using the first observation in multi-obs models
+  # https://github.com/ecoverseR/unmarked/issues/68
+ 
+  # Sites where first detection was during second observation
+  detect2 <- apply(umf@y, 1, function(x) x[1] == 10 & x[2] < 10)
+  expect_equal(sum(detect2), 32)
+  # These sites should all have posterior = 1 because we had a detection
+  expect_true(all(r@post[,,1][detect2, "1"] == 1))
+
+  # These should all be 1
+  ever_detect <- apply(umf@y, 1, function(x) any(x < 10))
+  expect_true(all(r@post[,,1][ever_detect, "1"] == 1))
 
   #Check site is retained when only one observation is missing
   ttd_na <- ttd; ttd_na[1,1] <- NA
