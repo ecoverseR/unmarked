@@ -619,6 +619,12 @@ test_that("parboot refits keep knownOcc on the correct site", {
   pb <- suppressWarnings(parboot(fm, statistic = known_site, nsim = 3))
   expect_equivalent(pb@t0, 10)
   expect_true(all(pb@t.star[, 1] == 10))
+  
+  # With TMB
+  fmT <- fit_knownOcc_model(umf, engine = "TMB")
+  pb <- suppressWarnings(parboot(fmT, statistic = known_site, nsim = 3))
+  expect_equivalent(pb@t0, 10)
+  expect_true(all(pb@t.star[, 1] == 10))
 })
 
 test_that("nonparboot refits carry knownOcc with the resampled sites", {
@@ -642,6 +648,26 @@ test_that("ranef() gives P(z = 1) = 1 at the known-occupied site", {
   umf <- make_knownOcc_data()
   fm <- fit_knownOcc_model(umf)
 
+  r <- ranef(fm)
+  expect_equal(unname(r@post[10, "1", 1]), 1)
+  expect_equal(unname(bup(r)[10]), 1)
+})
+
+test_that("knownOcc works with logical vector", {
+  umf <- make_knownOcc_data()
+  ko <- rep(FALSE, numSites(umf))
+  ko[10] <- TRUE
+  fm <- suppressWarnings(occu(~1 ~ x, umf, knownOcc = ko))
+  r <- ranef(fm)
+  expect_equal(unname(r@post[10, "1", 1]), 1)
+  expect_equal(unname(bup(r)[10]), 1)
+
+  # Missing value in vector
+  umf <- make_knownOcc_data()
+  ko <- rep(FALSE, numSites(umf))
+  ko[10] <- TRUE
+  ko[11] <- NA
+  fm <- suppressWarnings(occu(~1 ~ x, umf, knownOcc = ko))
   r <- ranef(fm)
   expect_equal(unname(r@post[10, "1", 1]), 1)
   expect_equal(unname(bup(r)[10]), 1)
