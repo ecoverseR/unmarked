@@ -14,7 +14,9 @@
     \item{data}{An \code{\link{unmarkedFrameOccu}} object}
     \item{knownOcc}{Vector of sites that are known to be occupied. These
     should be supplied as row numbers of the y matrix, eg, c(3,8) if
-    sites 3 and 8 were known to be occupied a priori.}
+    sites 3 and 8 were known to be occupied a priori. You can also
+    supply a logical vector with length equal to the number of sites,
+    where \code{TRUE} for a site indicates known occupancy.}
     \item{linkPsi}{Link function for the occupancy model. Options are  
       \code{"logit"} for the standard occupancy model or \code{"cloglog"} 
       for the complimentary log-log link, which relates occupancy
@@ -26,10 +28,7 @@
     \item{engine}{Code to use for optimization. Either "C" for fast C++ code,
       "R" for native R code, or "TMB" for Template Model Builder. "TMB" is
       used automatically if your formula contains random effects.}
-    \item{threads}{Set the number of threads to use for optimization in C++, if
-      OpenMP is available on your system. Increasing the number of threads
-      may speed up optimization in some cases by running the likelihood 
-      calculation in parallel. If \code{threads=1} (the default), OpenMP is disabled.} 
+    \item{threads}{Currently unused.} 
     \item{\dots}{Additional arguments to optim, such as lower and upper
       bounds}
   }
