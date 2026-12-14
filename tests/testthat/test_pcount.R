@@ -90,6 +90,11 @@ test_that("pcount can fit simple models",{
   fm3 <- update(fm, mixture="ZIP")
   r3 <- ranef(fm3)
   expect_is(r3, "unmarkedRanef")
+  # Check fitted with ZIP
+  # Make sure we're not multiplying by (1-psi) twice
+  ft <- fitted(fm3)
+  expect_equal(predict(fm3, "state")$Predicted[1] * getP(fm3)[1,1],
+               ft[1,1], tol=1e-8)
 
   s <- simulate(fm, n=2)
   expect_equal(length(s), 2)
@@ -227,10 +232,17 @@ expect_true(inherits(pr5, "data.frame"))
 ft <- fitted(fmr)
 expect_equivalent(dim(ft), c(300,3))
 
+# Check fitted calculation
+expect_equal(predict(fmr, "state")$Predicted[1] * getP(fmr)[1,1],
+             ft[1,1], tol=1e-8)
+
 r <- ranef(fmr)
 expect_true(inherits(r, "unmarkedRanef"))
 b <- bup(r)
 expect_true(cor(N, b) > 0.95)
+
+s <- simulate(fmr, nsim=2)
+expect_equal(length(s), 2)
 
 rt <- randomTerms(fmr)
 expect_true(inherits(rt, "data.frame"))
@@ -300,7 +312,7 @@ test_that("parboot with ZIP distribution works", {
 
   # Check simulate/parboot
   pbzip <- parboot(fmzip)
-  expect_equal(pbzip@t.star[1,1], 668.8506, tol=1e-4)
+  expect_equal(pbzip@t.star[1,1], 607.19, tol=1e-4)
   expect_true(pbzip@t0 > min(pbzip@t.star) & pbzip@t0 < max(pbzip@t.star)) 
   
   # Check ranef

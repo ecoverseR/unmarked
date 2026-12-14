@@ -77,7 +77,7 @@ setMethod("ranef_internal", "unmarkedFitDailMadsen", function(object, ...){
 
     #TODO: adjust if output = "density"
     # Can't use predict because it will be incorrect with ZIP
-    lam <- exp(D$X_lambda %*% coef(object, "lambda") + D$offset_lambda)
+    lam <- as.vector(exp(D$X_lambda %*% coef(object, "lambda") + D$offset_lambda))
 
     R <- length(lam)
     T <- object@data@numPrimary
@@ -760,7 +760,14 @@ setMethod("ranef_internal", "unmarkedFitOccuTTD", function(object, ...){
 setMethod("ranef_internal", "unmarkedFitPCount", function(object, ...){
     # Can't use predict because it will be incorrect with ZIP
     dm <- getDesign(object@data, object@formlist, na.rm = FALSE)
-    lam <- exp(dm$X_state %*% coef(object, "state") + dm$offset_state)
+    if(has_random(object["state"])){
+      X <- cbind(dm$X_state, dm$Z_state)
+      beta <- coef(object, "state", fixedOnly = FALSE)
+    } else {
+      X <- dm$X_state
+      beta <- coef(object, "state")
+    }
+    lam <- as.numeric(exp(X %*% beta + dm$offset_state))
     R <- length(lam)
     p <- getP(object)
     K <- object@K
@@ -805,8 +812,10 @@ setMethod("ranef_internal", "unmarkedFitPCO", function(object, ...){
       imm <- FALSE
     else
       imm <- object@immigration
-
-    lam <- predict(object, type="lambda", level=NULL, na.rm=FALSE)$Predicted # Slow, use D$Xlam instead
+    
+    lam <- as.vector(exp(D$X_lambda %*% coef(object, "lambda") + D$offset_lambda))
+    # Can't use predict due to ZIP issue
+    #lam <- predict(object, type="lambda", level=NULL, na.rm=FALSE)$Predicted # Slow, use D$Xlam instead
     R <- length(lam)
     T <- object@data@numPrimary
     p <- getP(object)

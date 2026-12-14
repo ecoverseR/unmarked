@@ -375,7 +375,16 @@ setMethod("fitted_internal", "unmarkedFitPCount", function(object){
     data <- object@data
     M <- numSites(data)
     J <- obsNum(data)
-    state <- predict(object, type = "state", level = NULL, na.rm=FALSE)$Predicted
+    # Don't use predict here because it adjusts lambda with 1-psi when mix=ZIP
+    dm <- getDesign(object@data, object@formlist, na.rm = FALSE)
+    if(has_random(object["state"])){
+      X <- cbind(dm$X_state, dm$Z_state)
+      beta <- coef(object, "state", fixedOnly = FALSE)
+    } else {
+      X <- dm$X_state
+      beta <- coef(object, "state")
+    }
+    state <- as.numeric(exp(X %*% beta + dm$offset_state))
     p <- getP(object, na.rm = FALSE)
     mix <- object@mixture
     switch(mix,
@@ -416,13 +425,16 @@ setMethod("fitted_internal", "unmarkedFitDailMadsen", function(object){
     fix <- tryCatch(object@fix, error=function(e) "none")
     immigration <- tryCatch(object@immigration, error=function(e) FALSE)
     data <- getData(object)
-    delta <- getDesign(data, object@formlist, na.rm = FALSE)$delta
+    dm <- getDesign(data, object@formlist, na.rm = FALSE)
+    delta <- dm$delta
 
     M <- numSites(data)
     T <- data@numPrimary
     J <- ncol(data@y) / T
 
-    lambda <- predict(object, type = "lambda", level = NULL, na.rm=FALSE)$Predicted
+    lambda <- as.vector(exp(dm$X_lambda %*% coef(object, "lambda") + dm$offset_lambda))
+    # Can't use predict due to ZIP issue
+    #lambda <- predict(object, type = "lambda", level = NULL, na.rm=FALSE)$Predicted
     if(identical(mixture, "ZIP")) {
         psi <- plogis(coef(object, type="psi"))
         lambda <- (1-psi)*lambda

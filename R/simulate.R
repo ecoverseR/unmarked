@@ -854,7 +854,15 @@ setMethod("simulate_internal", "unmarkedFitPCount",
   function(object, nsim){
   # Can't use predict because it will be incorrect with ZIP
   dm <- getDesign(object@data, object@formlist, na.rm = FALSE)
-  lam <- exp(dm$X_state %*% coef(object, "state") + dm$offset_state)
+  if(has_random(object["state"])){
+    X <- cbind(dm$X_state, dm$Z_state)
+    beta <- coef(object, "state", fixedOnly = FALSE)
+  } else {
+    X <- dm$X_state
+    beta <- coef(object, "state")
+  }
+  lam <- as.numeric(exp(X %*% beta + dm$offset_state))
+
   p <- getP(object, na.rm=FALSE)
   M <- nrow(p)
   J <- ncol(p)
@@ -891,7 +899,7 @@ simOpenN <- function(object){
     J <- ncol(y) / T
 
     # Can't use predict because it will be incorrect with ZIP
-    lambda <- exp(dm$X_lambda %*% coef(object, "lambda") + dm$offset_lambda)
+    lambda <- as.vector(exp(dm$X_lambda %*% coef(object, "lambda") + dm$offset_lambda))
 
     if(fix == "gamma"){
         gamma <- matrix(0, M, T-1)
