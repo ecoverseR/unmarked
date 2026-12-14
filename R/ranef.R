@@ -727,7 +727,9 @@ setMethod("ranef_internal", "unmarkedFitOccuTTD", function(object, ...){
     phi_ind <- 1
     for(n in 1:N) {
       for(t in 2:T) {
-        phi_mat <- matrix(phi[phi_ind,], nrow=2, byrow=TRUE)
+        # Don't use byrow=TRUE here to be consistent with colext
+        phi_mat <- matrix(phi[phi_ind,], nrow=2)
+        # otherwise you need to transpose phi_mat here
         state[,t,n] <- phi_mat %*% state[,t-1,n]
         phi_ind <- phi_ind + 1
       }
@@ -738,11 +740,11 @@ setMethod("ranef_internal", "unmarkedFitOccuTTD", function(object, ...){
   z <- 0:1
   post <- array(NA_real_, c(N, 2, T))
   colnames(post) <- z
-  p_ind <- 1
   for(n in 1:N) {
     for(t in 1:T) {
       g <- rep(1,2)
       for(j in 1:J) {
+        p_ind <- J * (t-1) + j # col index of this obs in wide y/p-matrices
         if(is.na(ybin[n, p_ind])|is.na(p_est[n,p_ind])) next
         g <- g * stats::dbinom(ybin[n,p_ind],1, z*p_est[n,p_ind])
       }

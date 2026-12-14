@@ -278,7 +278,20 @@ test_that("occuTTD can fit a single-season multi-obs model",{
   expect_equivalent(dim(r@post), c(N,2,1))
   b <- bup(r)
   expect_equivalent(length(b), N)
-  expect_equal(b[1:4], c(1,1,0.028935,0.12426), tol=1e-4)
+  expect_equal(b[1:4], c(1,1,0.02056384,0.08670483), tol=1e-4)
+
+  # Check that we're not always using the first observation in multi-obs models
+  # https://github.com/ecoverseR/unmarked/issues/68
+ 
+  # Sites where first detection was during second observation
+  detect2 <- apply(umf@y, 1, function(x) x[1] == 10 & x[2] < 10)
+  expect_equal(sum(detect2), 32)
+  # These sites should all have posterior = 1 because we had a detection
+  expect_true(all(r@post[,,1][detect2, "1"] == 1))
+
+  # These should all be 1
+  ever_detect <- apply(umf@y, 1, function(x) any(x < 10))
+  expect_true(all(r@post[,,1][ever_detect, "1"] == 1))
 
   #Check site is retained when only one observation is missing
   ttd_na <- ttd; ttd_na[1,1] <- NA
@@ -536,4 +549,77 @@ test_that("occuTTD predict works",{
   expect_equivalent(as.matrix(pr1),as.matrix(pr3[2:1,]))
   expect_error(predict(fitC, 'psi', newdata=data.frame(fac_cov=c('a','d'))))
 
+})
+
+test_that("Transition matrix has correct orientation in fitted and ranef", {
+  # https://github.com/ecoverseR/unmarked/issues/69
+  # Original test written by ChatGPT 6.2
+  # Simulate dataset
+  set.seed(123)
+
+  M <- 10
+  T <- 3
+  J <- 4
+  tmax <- 5
+
+  # Simulate occupancy states
+  z <- matrix(0, M, T)
+  z[, 1] <- rbinom(M, 1, 0.4)
+
+  for(t in 2:T) {
+    z[, t] <- rbinom(
+      M, 1,
+      ifelse(z[, t-1] == 1, 0.8, 0.35)
+    )
+  }
+
+  # Simulate censored detection times
+  y <- matrix(rexp(M * T * J, rate = 0.25), M)
+  y <- pmin(y, tmax)
+  y[z[, rep(1:T, each = J)] == 0] <- tmax
+
+  umf <- unmarkedFrameOccuTTD(
+    y = y,
+    surveyLength = tmax,
+    numPrimary = T
+  )
+
+  m <- occuTTD(
+    data = umf,
+    starts = c(qlogis(0.4), qlogis(0.35),
+              qlogis(0.2), log(0.25))
+  )
+
+  # Extract estimated occupancy and transition probabilities
+  psi <- predict(m, "psi")$Predicted[1]
+  gam <- predict(m, "col")$Predicted[1]
+  eps <- predict(m, "ext")$Predicted[1]
+
+  # Transition probability matrix
+  # Before this fix we had set byrow = TRUE here but it should be byrow=FALSE
+  # to be consistent with how colext does it
+  # Or you could transpose P down below
+  P <- matrix(
+    c(1-gam, gam, eps, 1-eps),
+    nrow = 2
+  )
+
+  # Correct latent state probabilities
+  state_correct <- matrix(NA, 2, T)
+  state_correct[, 1] <- c(1-psi, psi)
+
+  for(t in 2:T) {
+    state_correct[, t] <- P %*% state_correct[, t-1]
+  }
+
+  # Expected detection probabilities
+  p <- getP(m)
+
+  f_correct <- sweep(
+    p, 2, rep(state_correct[2, ], each = J), "*"
+  )
+
+  f_package <- fitted(m)
+
+  expect_equal(f_package, f_correct, tol=1e-5)
 })
