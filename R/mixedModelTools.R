@@ -50,7 +50,7 @@ get_nrandom <- function(formula, data){
 
   col_nms <- rep(names(re$cnms), sapply(re$cnms, length))
   out <- sapply(col_nms, function(x){
-    length(unique(data[[x]]))
+    length(levels(as.factor(data[[x]])))
   })
 
   as.array(out)
