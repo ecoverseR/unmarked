@@ -452,9 +452,9 @@ setMethod("ranef_internal", "unmarkedFitGPC", function(object, ...){
     for(i in 1:R) {
         if(all(is.na(ya[i,,]))) next
         switch(mix,
-               P  = f <- dpois(M, lambda[i]),
-               NB = f <- dnbinom(M, mu=lambda[i], size=alpha),
-               ZIP = f <- dzip(M, lambda=lambda[i], psi=psi)
+               P  = f <- dpois(M, lambda[i], log=TRUE),
+               NB = f <- dnbinom(M, mu=lambda[i], size=alpha, log=TRUE),
+               ZIP = f <- log(dzip(M, lambda=lambda[i], psi=psi))
         )
         ghi <- rep(0, lM)
         for(t in 1:T) {

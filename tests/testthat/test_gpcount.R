@@ -105,7 +105,7 @@ test_that("gpcount function works", {
 
   r <- ranef(fm)
   expect_equal(dim(r@post), c(nrow(y), 24, 1))
-  expect_equal(bup(r), c(7.31, 12.63, 1.30, 14.90, 2.04), tol=1e-3)
+  expect_equal(bup(r), c(4.2716, 9.1919, 1.1519, 16.9906, 1.3810), tol=1e-3)
 
   expect_warning(s <- simulate(fm, 2))
   expect_equal(length(s), 2)
@@ -191,4 +191,36 @@ test_that("gpcount ZIP mixture works", {
   #plot(N, b)
   #abline(a=0, b=1)
   s <- simulate(fit)
+})
+
+test_that("ranef matches the posterior calculated directly", {
+  set.seed(1)
+  M <- 30
+  J <- 3
+  T <- 2
+  N <- rpois(M, 4)
+  y <- lapply(1:T, function(t) matrix(rbinom(M*J, rbinom(M, N, 0.6), 0.3), M, J))
+  umf <- unmarkedFrameGPC(y=do.call(cbind, y), numPrimary=T)
+
+  for (mix in c("P", "NB", "ZIP")){
+    fm <- gpcount(~1, ~1, ~1, umf, mixture=mix, K=25, se=FALSE)
+    lam <- exp(coef(fm, "lambda"))
+    phi <- plogis(coef(fm, "phi"))
+    p <- plogis(coef(fm, "det"))
+    m <- 0:25
+    prior <- switch(mix,
+      P = dpois(m, lam),
+      NB = dnbinom(m, mu=lam, size=exp(coef(fm, "alpha"))),
+      ZIP = unmarked:::dzip(m, lam, plogis(coef(fm, "psi"))))
+
+    post <- t(sapply(1:M, function(i){
+      lik <- sapply(m, function(mi){
+        prod(sapply(y, function(yt){
+          sum(sapply(0:mi, function(n) dbinom(n, mi, phi) * prod(dbinom(yt[i,], n, p))))
+        }))
+      })
+      prior * lik / sum(prior * lik)
+    }))
+    expect_equivalent(ranef(fm)@post[,,1], post, tol=1e-8)
+  }
 })

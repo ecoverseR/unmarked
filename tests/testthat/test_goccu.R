@@ -103,7 +103,7 @@ test_that("goccu can fit models", {
   
   r <- ranef(mod2)
   expect_equal(dim(r@post), c(M, 2, 1))
-  expect_equal(sum(bup(r)), 53.13565, tol=1e-4)
+  expect_equal(sum(bup(r)), 54.13442, tol=1e-4)
  
   pb <- parboot(mod2, nsim=2)
   expect_is(pb, "parboot")
@@ -173,4 +173,23 @@ test_that("larksparrow example from RMark", {
   expect_equal(fit2@AIC, 323.4963, tol=1e-4)
   fit3 <- goccu(psiformula = ~ceap, phiformula = ~cw, pformula = ~td, umf_lasp)
   expect_equal(fit3@AIC, 323.2437, tol=1e-4)
+})
+
+test_that("ranef matches the posterior calculated directly", {
+  for (link in c("logit", "cloglog")){
+    mod <- goccu(~1, ~1, ~1, umf, linkPsi=link)
+    b <- coef(mod)
+    psi <- ifelse(link == "logit", plogis(b[1]), 1 - exp(-exp(b[1])))
+    phi <- plogis(b[2])
+    p <- plogis(b[3])
+    lik1 <- apply(y, 1, function(yi){
+      yi <- matrix(yi, J, T)
+      prod(apply(yi, 2, function(yt){
+        phi * prod(dbinom(yt, 1, p)) + (1 - phi) * all(yt == 0)
+      }))
+    })
+    lik0 <- as.numeric(rowSums(y) == 0)
+    post <- psi * lik1 / (psi * lik1 + (1 - psi) * lik0)
+    expect_equal(bup(ranef(mod)), post, tol=1e-6)
+  }
 })
