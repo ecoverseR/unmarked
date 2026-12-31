@@ -146,7 +146,7 @@ setMethod("ranef_internal", "unmarkedFitGOccu", function(object, ...){
   gd <- getDesign(object@data, object@formlist, na.rm=FALSE)
   y_array <- array(t(gd$y), c(J, T, M))
 
-  psi <- drop(plogis(gd$X_psi %*% coef(object, "psi")))
+  psi <- predict(object, "psi", level=NULL, na.rm=FALSE)$Predicted
   phi <- drop(plogis(gd$X_phi %*% coef(object, "phi")))
   phi <- matrix(phi, nrow=M, ncol=T, byrow=TRUE)
   p <- getP(object)
@@ -158,7 +158,7 @@ setMethod("ranef_internal", "unmarkedFitGOccu", function(object, ...){
 
   for(i in 1:M) {
     if(i %in% object@sitesRemoved) next
-    f <- dbinom(Z, 1, psi[i])
+    f <- dbinom(Z, 1, psi[i], log=TRUE)
     
     ghi <- rep(0, 2)
 
